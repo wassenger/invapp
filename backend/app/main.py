@@ -4,7 +4,7 @@ from fastapi.staticfiles import StaticFiles
 from .config import settings
 from .db import get_db, get_client
 from . import products, auth, images, bulk, users, audit
-from .storage import ensure_upload_dir
+from .storage import ensure_upload_dir, azure_available, storage_debug_status
 
 app = FastAPI(title=settings.APP_NAME)
 
@@ -58,6 +58,15 @@ async def startup():
         except Exception as e:
             # Don't crash app if seeding fails
             print(f"Seed failed: {e}")
+    # Storage mode log
+    try:
+        dbg = storage_debug_status()
+        if azure_available():
+            print(f"Storage: Azure Blob enabled {dbg}")
+        else:
+            print(f"Storage: Local filesystem (Azure disabled) {dbg}")
+    except Exception as e:
+        print(f"Storage: debug status error: {e}")
 
 app.include_router(auth.router)
 app.include_router(products.router)
@@ -69,3 +78,11 @@ app.include_router(audit.router)
 @app.get("/")
 async def root():
     return {"status": "ok", "name": settings.APP_NAME}
+
+@app.get("/storage/status")
+async def storage_status():
+    try:
+        dbg = storage_debug_status()
+        return {"azure_enabled": azure_available(), **dbg}
+    except Exception as e:
+        return {"azure_enabled": False, "error": str(e)}

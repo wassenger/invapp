@@ -2,7 +2,7 @@ from fastapi import APIRouter, UploadFile, File, HTTPException
 from PIL import Image
 from io import BytesIO
 from .config import settings
-from .storage import store_local, store_s3
+from .storage import store_local, store_azure_blob
 
 router = APIRouter(prefix="/images", tags=["images"])
 
@@ -37,9 +37,16 @@ async def upload_image(file: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail="Only JPEG/PNG allowed")
     data = await file.read()
     data = compress_if_needed(data, file.content_type)
-    # Try S3 if configured, else local
+    # Try Azure Blob if configured, else local
     name = file.filename or "upload"
-    url = store_s3(data, name)
+    url = None
+    try:
+        url = store_azure_blob(data, name, file.content_type)
+        if url:
+            print(f"Upload: Azure Blob OK -> {url}")
+    except Exception as e:
+        print(f"Upload: Azure Blob error -> {e}")
     if not url:
         url = store_local(data, name)
+        print(f"Upload: Local fallback -> {url}")
     return {"url": url}

@@ -4,9 +4,10 @@ from typing import Optional
 from .config import settings
 
 try:
-    import boto3  # type: ignore
-except Exception:  # optional
-    boto3 = None
+    from azure.storage.blob import BlobServiceClient, ContentSettings  # type: ignore
+except Exception:
+    BlobServiceClient = None  # type: ignore
+    ContentSettings = None  # type: ignore
 
 
 def ensure_upload_dir(path: str):
@@ -36,26 +37,74 @@ def store_local(file_bytes: bytes, filename: str) -> str:
     # Return path relative URL handled by backend static
     return f"/uploads/{safe}"
 
+# --- Azure Blob Storage helpers ---
+_blob_service_client = None
 
-def s3_available() -> bool:
-    return bool(settings.S3_BUCKET and settings.S3_ACCESS_KEY_ID and settings.S3_SECRET_ACCESS_KEY and settings.S3_ENDPOINT_URL)
-
-
-def store_s3(file_bytes: bytes, filename: str) -> Optional[str]:
-    if not s3_available() or boto3 is None:
+def _get_blob_service():
+    global _blob_service_client
+    if _blob_service_client is not None:
+        return _blob_service_client
+    if BlobServiceClient is None:
         return None
-    safe = safe_filename(filename)
-    s3 = boto3.client(
-        "s3",
-        endpoint_url=settings.S3_ENDPOINT_URL,
-        aws_access_key_id=settings.S3_ACCESS_KEY_ID,
-        aws_secret_access_key=settings.S3_SECRET_ACCESS_KEY,
-        region_name=settings.S3_REGION,
-    )
-    s3.put_object(Bucket=settings.S3_BUCKET, Key=safe, Body=file_bytes, ContentType="application/octet-stream", ACL="public-read")
-    if settings.S3_PUBLIC_BASE_URL:
-        return f"{settings.S3_PUBLIC_BASE_URL}/{safe}"
-    return f"https://{settings.S3_BUCKET}.{settings.S3_REGION}.digitaloceanspaces.com/{safe}"
+    try:
+        if settings.AZURE_STORAGE_CONNECTION_STRING:
+            _blob_service_client = BlobServiceClient.from_connection_string(settings.AZURE_STORAGE_CONNECTION_STRING)
+        elif settings.AZURE_STORAGE_ACCOUNT_NAME and settings.AZURE_STORAGE_ACCOUNT_KEY:
+            account_url = f"https://{settings.AZURE_STORAGE_ACCOUNT_NAME}.blob.core.windows.net"
+            _blob_service_client = BlobServiceClient(account_url=account_url, credential=settings.AZURE_STORAGE_ACCOUNT_KEY)
+        else:
+            return None
+        return _blob_service_client
+    except Exception:
+        return None
+
+
+def azure_available() -> bool:
+    return bool(settings.AZURE_BLOB_CONTAINER and _get_blob_service() is not None)
+
+
+def store_azure_blob(file_bytes: bytes, filename: str, content_type: Optional[str] = None) -> Optional[str]:
+    service = _get_blob_service()
+    if not service or not settings.AZURE_BLOB_CONTAINER:
+        return None
+    try:
+        container = service.get_container_client(settings.AZURE_BLOB_CONTAINER)
+        # Ensure container exists (best-effort)
+        try:
+            container.create_container()
+        except Exception:
+            pass
+        safe = safe_filename(filename)
+        blob = container.get_blob_client(safe)
+        cts = ContentSettings(content_type=content_type or "application/octet-stream") if ContentSettings else None
+        blob.upload_blob(file_bytes, overwrite=True, content_settings=cts) if cts else blob.upload_blob(file_bytes, overwrite=True)
+        if settings.AZURE_BLOB_PUBLIC_BASE_URL:
+            return f"{settings.AZURE_BLOB_PUBLIC_BASE_URL.rstrip('/')}/{safe}"
+        # Use SDK URL
+        return blob.url
+    except Exception:
+        return None
+
+
+def storage_debug_status() -> dict:
+    """Diagnostic info for current storage backend (Azure vs local)."""
+    try:
+        sdk_loaded = BlobServiceClient is not None
+        has_conn_str = bool(getattr(settings, 'AZURE_STORAGE_CONNECTION_STRING', None))
+        has_acct_key = bool(getattr(settings, 'AZURE_STORAGE_ACCOUNT_NAME', None) and getattr(settings, 'AZURE_STORAGE_ACCOUNT_KEY', None))
+        container_set = bool(getattr(settings, 'AZURE_BLOB_CONTAINER', None))
+        service = _get_blob_service()
+        return {
+            "azure": {
+                "sdk_loaded": sdk_loaded,
+                "has_connection_string": has_conn_str,
+                "has_account_name_key": has_acct_key,
+                "container_set": container_set,
+                "service_created": service is not None,
+            }
+        }
+    except Exception as e:
+        return {"error": str(e)}
 
 
 def delete_by_url(url: Optional[str]) -> None:
@@ -69,24 +118,23 @@ def delete_by_url(url: Optional[str]) -> None:
             if os.path.exists(path):
                 os.remove(path)
             return
-        # S3 best-effort: delete by last path segment as key
-        if s3_available() and boto3 is not None:
+        # Azure Blob best-effort: delete if URL matches our container
+        if azure_available():
             try:
-                # Only delete if URL matches our configured base or bucket endpoint
-                matches_public = bool(settings.S3_PUBLIC_BASE_URL and url.startswith(settings.S3_PUBLIC_BASE_URL))
-                bucket_host = f"https://{settings.S3_BUCKET}.{settings.S3_REGION}.digitaloceanspaces.com/" if settings.S3_BUCKET and settings.S3_REGION else None
-                matches_bucket = bool(bucket_host and url.startswith(bucket_host))
-                if not (matches_public or matches_bucket):
+                # Accept either full blob.core.windows.net URLs or public base URL
+                base_ok = False
+                if settings.AZURE_BLOB_PUBLIC_BASE_URL and url.startswith(settings.AZURE_BLOB_PUBLIC_BASE_URL):
+                    base_ok = True
+                if (".blob.core.windows.net" in url) and (f"/{settings.AZURE_BLOB_CONTAINER}/" in url):
+                    base_ok = True
+                if not base_ok:
                     return
-                key = url.rsplit('/', 1)[-1]
-                s3 = boto3.client(
-                    "s3",
-                    endpoint_url=settings.S3_ENDPOINT_URL,
-                    aws_access_key_id=settings.S3_ACCESS_KEY_ID,
-                    aws_secret_access_key=settings.S3_SECRET_ACCESS_KEY,
-                    region_name=settings.S3_REGION,
-                )
-                s3.delete_object(Bucket=settings.S3_BUCKET, Key=key)
+                blob_name = url.rsplit('/', 1)[-1]
+                service = _get_blob_service()
+                if not service:
+                    return
+                container = service.get_container_client(settings.AZURE_BLOB_CONTAINER)
+                container.delete_blob(blob_name)
             except Exception:
                 pass
     except Exception:

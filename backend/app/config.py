@@ -24,13 +24,12 @@ class Settings(BaseSettings):
     MAX_IMAGE_MB: int = 5
     COMPRESS_THRESHOLD_MB: int = 2
     TARGET_MAX_BYTES: int = 1_048_576
-
-    S3_ENDPOINT_URL: str | None = None
-    S3_REGION: str | None = None
-    S3_BUCKET: str | None = None
-    S3_ACCESS_KEY_ID: str | None = None
-    S3_SECRET_ACCESS_KEY: str | None = None
-    S3_PUBLIC_BASE_URL: str | None = None
+    # Azure Blob Storage
+    AZURE_STORAGE_CONNECTION_STRING: str | None = None
+    AZURE_STORAGE_ACCOUNT_NAME: str | None = None
+    AZURE_STORAGE_ACCOUNT_KEY: str | None = None
+    AZURE_BLOB_CONTAINER: str | None = None
+    AZURE_BLOB_PUBLIC_BASE_URL: str | None = None
 
     # Seeding
     SEED_ON_STARTUP: bool = False
