@@ -1,0 +1,37 @@
+version: '3.9'
+services:
+  mongodb:
+    image: mongo:6
+    container_name: invapp-mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+  backend:
+    build: ./backend
+    container_name: invapp-backend
+    env_file:
+      - ./backend/.env
+    environment:
+      - MONGODB_URI=mongodb://mongodb:27017/invapp
+      - UPLOAD_DIR=/app/uploads
+    volumes:
+      - ./backend/uploads:/app/uploads
+    depends_on:
+      - mongodb
+    ports:
+      - "8000:8000"
+  frontend:
+    build: ./frontend
+    container_name: invapp-frontend
+    env_file:
+      - ./frontend/.env
+    environment:
+      - VITE_PROXY_TARGET=http://backend:8000
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+volumes:
+  mongo_data:
