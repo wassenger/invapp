@@ -1,0 +1,17 @@
+Root Directory: frontend
+Build Command: npm ci && npm run build
+Publish Directory: dist (no leading slash)
+Environment variable: VITE_API_BASE=https://<your-backend-url>
+SPA rewrite: /* → /index.html (200) - No need
+Optional: Node version 20; clear cache on reconfig
+
+Create Static Site → connect your repo.
+Root Directory: frontend
+Build Command: npm ci && npm run build
+Publish Directory: dist
+Environment:
+Add VITE_API_BASE with your backend base URL, e.g. https://invapp-backend-xyz.onrender.com
+Redirect/Rewrites:
+Source: /*
+Destination: /index.html
+Action: 200
