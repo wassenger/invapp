@@ -1,18 +1,20 @@
 import { useEffect, useState } from 'react'
-import { Box, Button, List, ListItem, ListItemText, Select, MenuItem, Stack, TextField, Typography, Alert, IconButton, Tooltip } from '@mui/material'
+import { Box, Button, List, ListItem, ListItemText, Select, MenuItem, Stack, TextField, Typography, Alert, IconButton, Tooltip, Chip } from '@mui/material'
 import PersonOffIcon from '@mui/icons-material/PersonOff'
 import PersonAddIcon from '@mui/icons-material/PersonAdd'
 import LockResetIcon from '@mui/icons-material/LockReset'
 import api from '../api'
 import { useNavigate } from 'react-router-dom'
+import { Role } from '../types'
 
 export default function Users() {
   const navigate = useNavigate()
   const [users, setUsers] = useState<any[]>([])
+  const [roles, setRoles] = useState<Role[]>([])
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [fullName, setFullName] = useState('')
-  const [newRole, setNewRole] = useState<'checker' | 'keeper'>('checker')
+  const [newRole, setNewRole] = useState<string>('checker')
   const [error, setError] = useState('')
   const [ok, setOk] = useState('')
 
@@ -21,9 +23,22 @@ export default function Users() {
     setUsers(r.data.items)
   }
 
+  async function loadRoles() {
+    try {
+      const r = await api.get('/roles')
+      setRoles(r.data.items)
+    } catch (e) {
+      console.error('Failed to load roles', e)
+    }
+  }
+
   async function setRole(id: string, role: string) {
-    await api.post(`/users/${id}/role`, null, { params: { role } })
-    await load()
+    try {
+      await api.post(`/users/${id}/role`, null, { params: { role } })
+      await load()
+    } catch (e: any) {
+      setError(e?.response?.data?.detail || 'Failed to set role')
+    }
   }
 
   async function setActive(id: string, active: boolean) {
@@ -55,19 +70,25 @@ export default function Users() {
     }
   }
 
-  useEffect(() => { load() }, [])
+  useEffect(() => { 
+    load()
+    loadRoles()
+  }, [])
 
   return (
     <Box>
       <Typography variant="h6" sx={{ mb: 1 }}>Create User</Typography>
-  <Button variant="text" onClick={() => navigate(-1)} sx={{ mb: 1 }}>Back</Button>
+      <Button variant="text" onClick={() => navigate(-1)} sx={{ mb: 1 }}>Back</Button>
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mb: 2 }}>
         <TextField fullWidth size="medium" label="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
         <TextField fullWidth size="medium" label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
         <TextField fullWidth size="medium" label="Full name" value={fullName} onChange={(e) => setFullName(e.target.value)} />
-  <Select size="small" value={newRole} onChange={(e) => setNewRole(e.target.value as any)} sx={{ width: { xs: '100%', sm: 140 } }}>
-          <MenuItem value="checker">Checker</MenuItem>
-          <MenuItem value="keeper">Keeper</MenuItem>
+        <Select size="small" value={newRole} onChange={(e) => setNewRole(e.target.value as string)} sx={{ width: { xs: '100%', sm: 140 } }}>
+          {roles.map(role => (
+            <MenuItem key={role.id} value={role.role_name}>
+              {role.role_name}
+            </MenuItem>
+          ))}
         </Select>
         <Button variant="contained" onClick={createUser}>Add</Button>
       </Stack>
@@ -79,9 +100,11 @@ export default function Users() {
             secondaryAction={
               <Stack direction="row" spacing={0.5} alignItems="center">
                 <Select size="small" value={u.role} onChange={(e) => setRole(u.id, String(e.target.value))} sx={{ minWidth: 120 }}>
-                  <MenuItem value="checker">Checker</MenuItem>
-                  <MenuItem value="keeper">Keeper</MenuItem>
-                  <MenuItem value="admin">Admin</MenuItem>
+                  {roles.map(role => (
+                    <MenuItem key={role.id} value={role.role_name}>
+                      {role.role_name}
+                    </MenuItem>
+                  ))}
                 </Select>
                 <Tooltip title={u.is_active ? 'Disable' : 'Enable'}>
                   <IconButton color={u.is_active ? 'warning' : 'success'} onClick={() => setActive(u.id, !u.is_active)}>
@@ -98,7 +121,12 @@ export default function Users() {
           >
             <ListItemText
               primaryTypographyProps={{ sx: { wordBreak: 'break-word' } }}
-              primary={u.email}
+              primary={
+                <Stack direction="row" spacing={1} alignItems="center">
+                  <span>{u.email}</span>
+                  {u.custom_role && <Chip label="Custom" size="small" color="primary" />}
+                </Stack>
+              }
               secondary={(u.full_name || '') + (u.is_active ? '' : ' — disabled')}
             />
           </ListItem>

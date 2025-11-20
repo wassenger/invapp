@@ -4,6 +4,7 @@ import FileDownloadIcon from '@mui/icons-material/FileDownload'
 import UploadIcon from '@mui/icons-material/Upload'
 import EditIcon from '@mui/icons-material/Edit'
 import GroupIcon from '@mui/icons-material/Group'
+import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings'
 import DescriptionIcon from '@mui/icons-material/Description'
 import ApiIcon from '@mui/icons-material/Api'
 import { useNavigate } from 'react-router-dom'
@@ -82,9 +83,12 @@ export default function Admin() {
 
         {/* All options aligned uniformly */}
         <Stack spacing={1.25} sx={{ maxWidth: 360 }}>
-          {/* Manage Users: one color */}
+          {/* Manage Users and Roles: one color */}
           <Button fullWidth variant="contained" color="primary" startIcon={<GroupIcon />} onClick={() => navigate('/admin/users')}>
             Manage Users
+          </Button>
+          <Button fullWidth variant="contained" color="primary" startIcon={<AdminPanelSettingsIcon />} onClick={() => navigate('/admin/roles')}>
+            Manage Roles
           </Button>
 
           {/* Export and Imports: one color (secondary) */}

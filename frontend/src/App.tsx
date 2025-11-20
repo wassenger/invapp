@@ -10,6 +10,7 @@ import Admin from './pages/Admin'
 import Scan from './pages/Scan'
 import Login from './pages/Login'
 import Users from './pages/Users'
+import Roles from './pages/Roles'
 import AuditLog from './pages/AuditLog'
 import RequireAuth from './components/RequireAuth'
 import RequireAdmin from './components/RequireAdmin'
@@ -62,6 +63,7 @@ export default function App() {
           <Route path="/scan" element={<RequireAuth><Scan /></RequireAuth>} />
           <Route path="/admin/*" element={<RequireAdmin><Admin /></RequireAdmin>} />
           <Route path="/admin/users" element={<RequireAdmin><Users /></RequireAdmin>} />
+          <Route path="/admin/roles" element={<RequireAdmin><Roles /></RequireAdmin>} />
           <Route path="/admin/audit" element={<RequireAdmin><AuditLog /></RequireAdmin>} />
         </Routes>
       </Container>

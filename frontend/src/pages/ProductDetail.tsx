@@ -13,6 +13,7 @@ export default function ProductDetail() {
   const [edit, setEdit] = useState<any>({})
   const [error, setError] = useState<string>('')
   const [role, setRole] = useState<string>(localStorage.getItem('role') || 'checker')
+  const [permissions, setPermissions] = useState<any>({})
   const [savedOpen, setSavedOpen] = useState(false)
 
   // Simple inline barcode icon for broad compatibility
@@ -32,12 +33,14 @@ export default function ProductDetail() {
 
   async function load() {
     try {
-      // fetch role
+      // fetch role and permissions
       try {
-  const me = await api.get('/auth/me')
-  const r = me.data?.role || 'checker'
-  setRole(r)
-  localStorage.setItem('role', r)
+        const me = await api.get('/auth/me')
+        const r = me.data?.role || 'checker'
+        const p = me.data?.permissions || {}
+        setRole(r)
+        setPermissions(p)
+        localStorage.setItem('role', r)
       } catch {}
       if (params.id) {
         const r = await api.get(`/products/${params.id}`)
@@ -69,9 +72,13 @@ export default function ProductDetail() {
 
   async function save() {
     if (!item) return
-    const r = await api.put(`/products/${item._id}`, edit)
-    setItem(r.data)
-  setSavedOpen(true)
+    try {
+      const r = await api.put(`/products/${item._id}`, edit)
+      setItem(r.data)
+      setSavedOpen(true)
+    } catch (e: any) {
+      setError(e?.response?.data?.detail || 'Failed to save')
+    }
   }
 
   async function uploadImage(file: File) {
@@ -114,13 +121,13 @@ export default function ProductDetail() {
       <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1 }}>
         <Button variant="text" onClick={() => navigate(-1)}>Back</Button>
         <Box>
-          <IconButton color="primary" aria-label="select from device" onClick={openFilePicker} sx={{ mr: 0.5 }} disabled={role === 'checker'}>
+          <IconButton color="primary" aria-label="select from device" onClick={openFilePicker} sx={{ mr: 0.5 }} disabled={!permissions.upload_image}>
             <PhotoLibraryIcon />
           </IconButton>
-          <IconButton color="primary" aria-label="open camera" onClick={openCameraCapture} sx={{ mr: 1 }} disabled={role === 'checker'}>
+          <IconButton color="primary" aria-label="open camera" onClick={openCameraCapture} sx={{ mr: 1 }} disabled={!permissions.upload_image}>
             <CameraAltIcon />
           </IconButton>
-          <Button variant="contained" onClick={save} disabled={role === 'checker'}>Save</Button>
+          <Button variant="contained" onClick={save} disabled={!permissions.name && !permissions.price && !permissions.location && !permissions.description && !permissions.status && !permissions.image_url}>Save</Button>
         </Box>
       </Stack>
       {/* Row for SKU (left) and Barcode (right) directly under header */}
@@ -156,19 +163,19 @@ export default function ProductDetail() {
       />
       {error && <Alert severity="error" sx={{ mb: 1 }}>{error}</Alert>}
       <Stack spacing={1}>
-  <TextField label="Name" value={edit.name || ''} multiline minRows={2} onChange={(e) => setEdit({ ...edit, name: e.target.value })} disabled={role === 'checker'} />
-  <TextField label="Price" type="number" value={edit.price ?? 0} onChange={(e) => setEdit({ ...edit, price: parseFloat(e.target.value) })} disabled={role === 'checker'} />
-  <TextField label="Location" value={edit.location || ''} onChange={(e) => setEdit({ ...edit, location: e.target.value })} disabled={role === 'checker'} />
-  <TextField label="Description" value={edit.description || ''} multiline minRows={2} onChange={(e) => setEdit({ ...edit, description: e.target.value })} disabled={role === 'checker'} />
-  {role === 'admin' && (
+        <TextField label="Name" value={edit.name || ''} multiline minRows={2} onChange={(e) => setEdit({ ...edit, name: e.target.value })} disabled={!permissions.name} />
+        <TextField label="Price" type="number" value={edit.price ?? 0} onChange={(e) => setEdit({ ...edit, price: parseFloat(e.target.value) })} disabled={!permissions.price} />
+        <TextField label="Location" value={edit.location || ''} onChange={(e) => setEdit({ ...edit, location: e.target.value })} disabled={!permissions.location} />
+        <TextField label="Description" value={edit.description || ''} multiline minRows={2} onChange={(e) => setEdit({ ...edit, description: e.target.value })} disabled={!permissions.description} />
+        {permissions.status && (
           <TextField label="Status" select value={edit.status || 'active'} onChange={(e) => setEdit({ ...edit, status: e.target.value })}>
             <MenuItem value="active">active</MenuItem>
             <MenuItem value="inactive">inactive</MenuItem>
             <MenuItem value="disabled">disabled</MenuItem>
           </TextField>
         )}
-        {/* Hide Image URL for non-admins */}
-  {role === 'admin' && (
+        {/* Hide Image URL for users without permission */}
+        {permissions.image_url && (
           <TextField label="Image URL" value={edit.image_url || ''} onChange={(e) => setEdit({ ...edit, image_url: e.target.value })} helperText="External URL is kept as-is" />
         )}
       </Stack>
