@@ -31,3 +31,5 @@ backend/uploads/
 **/.env
 backend/.env
 frontend/.env
+backend/.env
+frontend/.env
