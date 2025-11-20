@@ -72,6 +72,7 @@ async def get_product(product_id: str, user: CurrentUser = Depends(get_current_u
 @router.post("")
 async def create_product(body: ProductCreate, user: CurrentUser = Depends(get_current_user), request: Request = None):
     db = get_db()
+    # Only keeper and admin can create products (for now, custom roles don't have create permission)
     if user.role not in ("keeper", "admin"):
         raise HTTPException(status_code=403, detail="Forbidden")
     # enforce unique sku/barcode
@@ -89,15 +90,59 @@ async def create_product(body: ProductCreate, user: CurrentUser = Depends(get_cu
 @router.put("/{product_id}")
 async def update_product(product_id: str, body: ProductUpdate, user: CurrentUser = Depends(get_current_user), request: Request = None):
     db = get_db()
-    if user.role not in ("keeper", "admin"):
-        raise HTTPException(status_code=403, detail="Forbidden")
+    
+    # Get user permissions
+    permissions = user.permissions
+    
+    # Check if user has any edit permissions
+    has_any_permission = any([
+        permissions.get('name', False),
+        permissions.get('price', False),
+        permissions.get('location', False),
+        permissions.get('description', False),
+        permissions.get('status', False),
+        permissions.get('image_url', False),
+    ])
+    
+    if not has_any_permission:
+        raise HTTPException(status_code=403, detail="Forbidden: No edit permissions")
+    
     existing = await db.products.find_one({"_id": ObjectId(product_id)})
     if not existing:
         raise HTTPException(status_code=404, detail="Not found")
-    # Keeper cannot edit sku/barcode; schema already excludes
-    update = {k: v for k, v in body.model_dump(exclude_unset=True).items()}
+    
+    # Build update dict with only fields the user is allowed to edit
+    update = {}
+    body_dict = body.model_dump(exclude_unset=True)
+    
+    # Check each field permission
+    for field, value in body_dict.items():
+        if field == 'name' and permissions.get('name', False):
+            update['name'] = value
+        elif field == 'price' and permissions.get('price', False):
+            update['price'] = value
+        elif field == 'location' and permissions.get('location', False):
+            update['location'] = value
+        elif field == 'description' and permissions.get('description', False):
+            update['description'] = value
+        elif field == 'status' and permissions.get('status', False):
+            update['status'] = value
+        elif field == 'image_url' and permissions.get('image_url', False):
+            update['image_url'] = value
+        elif field in body_dict and field not in ['name', 'price', 'location', 'description', 'status', 'image_url']:
+            # Unknown field, skip
+            pass
+        elif field in body_dict:
+            # User tried to update a field they don't have permission for
+            # Skip silently or could raise an error - we'll skip for better UX
+            pass
+    
+    if not update:
+        raise HTTPException(status_code=403, detail="No permitted fields to update")
+    
     update["updated_by"] = user.id
     update["updated_at"] = datetime.utcnow()
+    
     # If image_url is changing, remove previous file best-effort
     old_url = existing.get("image_url")
     new_url = update.get("image_url")

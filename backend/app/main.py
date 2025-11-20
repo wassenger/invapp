@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from .config import settings
 from .db import get_db, get_client
-from . import products, auth, images, bulk, users, audit
+from . import products, auth, images, bulk, users, audit, roles
 from .storage import ensure_upload_dir, azure_available, storage_debug_status
 
 app = FastAPI(title=settings.APP_NAME)
@@ -74,6 +74,7 @@ app.include_router(images.router)
 app.include_router(bulk.router)
 app.include_router(users.router)
 app.include_router(audit.router)
+app.include_router(roles.router)
 
 @app.get("/")
 async def root():

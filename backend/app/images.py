@@ -1,8 +1,9 @@
-from fastapi import APIRouter, UploadFile, File, HTTPException
+from fastapi import APIRouter, UploadFile, File, HTTPException, Depends
 from PIL import Image
 from io import BytesIO
 from .config import settings
 from .storage import store_local, store_azure_blob
+from .auth import get_current_user, CurrentUser
 
 router = APIRouter(prefix="/images", tags=["images"])
 
@@ -32,7 +33,11 @@ def compress_if_needed(content: bytes, content_type: str) -> bytes:
     return content
 
 @router.post("")
-async def upload_image(file: UploadFile = File(...)):
+async def upload_image(file: UploadFile = File(...), user: CurrentUser = Depends(get_current_user)):
+    # Check if user has upload_image permission
+    if not user.permissions.get('upload_image', False):
+        raise HTTPException(status_code=403, detail="Forbidden: No image upload permission")
+    
     if file.content_type not in ALLOWED:
         raise HTTPException(status_code=400, detail="Only JPEG/PNG allowed")
     data = await file.read()
