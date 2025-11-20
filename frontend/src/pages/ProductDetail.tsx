@@ -167,17 +167,14 @@ export default function ProductDetail() {
         <TextField label="Price" type="number" value={edit.price ?? 0} onChange={(e) => setEdit({ ...edit, price: parseFloat(e.target.value) })} disabled={!permissions.price} />
         <TextField label="Location" value={edit.location || ''} onChange={(e) => setEdit({ ...edit, location: e.target.value })} disabled={!permissions.location} />
         <TextField label="Description" value={edit.description || ''} multiline minRows={2} onChange={(e) => setEdit({ ...edit, description: e.target.value })} disabled={!permissions.description} />
-        {permissions.status && (
-          <TextField label="Status" select value={edit.status || 'active'} onChange={(e) => setEdit({ ...edit, status: e.target.value })}>
-            <MenuItem value="active">active</MenuItem>
-            <MenuItem value="inactive">inactive</MenuItem>
-            <MenuItem value="disabled">disabled</MenuItem>
-          </TextField>
-        )}
-        {/* Hide Image URL for users without permission */}
-        {permissions.image_url && (
-          <TextField label="Image URL" value={edit.image_url || ''} onChange={(e) => setEdit({ ...edit, image_url: e.target.value })} helperText="External URL is kept as-is" />
-        )}
+        {/* Always show Status field, but disable if no permission */}
+        <TextField label="Status" select value={edit.status || 'active'} onChange={(e) => setEdit({ ...edit, status: e.target.value })} disabled={!permissions.status}>
+          <MenuItem value="active">active</MenuItem>
+          <MenuItem value="inactive">inactive</MenuItem>
+          <MenuItem value="disabled">disabled</MenuItem>
+        </TextField>
+        {/* Always show Image URL field, but disable if no permission */}
+        <TextField label="Image URL" value={edit.image_url || ''} onChange={(e) => setEdit({ ...edit, image_url: e.target.value })} helperText="External URL is kept as-is" disabled={!permissions.image_url} />
       </Stack>
   <CameraCapture open={camOpen} onClose={() => setCamOpen(false)} onError={() => { setCamOpen(false); cameraInputRef.current?.click() }} onCapture={(f) => { setCamOpen(false); uploadImage(f) }} />
       <Snackbar
