@@ -7,6 +7,7 @@ node_modules/
 __pycache__/
 *.pyc
 .venv/
+venv/
 
 # Vite
 frontend/dist/
@@ -31,3 +32,8 @@ backend/uploads/
 **/.env
 backend/.env
 frontend/.env
+backend/.env
+frontend/.env
+backend/venv/
+backend/uploads/
+node_modules/

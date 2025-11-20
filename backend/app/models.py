@@ -1,8 +1,30 @@
-from typing import Optional, Literal
+from typing import Optional, Literal, List
 from pydantic import BaseModel, Field, field_validator
 from datetime import datetime
 
 ProductStatus = Literal["active", "inactive", "disabled"]
+
+# Field-level permissions for product editing
+class FieldPermissions(BaseModel):
+    """Defines which product fields a role can edit"""
+    name: bool = False
+    price: bool = False
+    location: bool = False
+    description: bool = False
+    status: bool = False
+    image_url: bool = False
+    upload_image: bool = False
+
+class RolePermission(BaseModel):
+    """Defines a custom role with specific field permissions"""
+    role_name: str  # e.g., "ImageUploader"
+    description: Optional[str] = None
+    permissions: FieldPermissions
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+
+class RolePermissionDB(RolePermission):
+    id: str | None = Field(default=None, alias="_id")
 
 class BulkLock(BaseModel):
     job_id: Optional[str] = None
@@ -59,7 +81,8 @@ class ProductDB(ProductBase):
 class UserBase(BaseModel):
     email: str
     full_name: Optional[str] = None
-    role: Literal["checker", "keeper", "admin"] = "checker"
+    role: str = "checker"  # Can be "checker", "keeper", "admin" or custom role name
+    custom_role: bool = False  # True if role is a custom role
 
 class UserCreate(UserBase):
     password: str

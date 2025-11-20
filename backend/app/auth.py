@@ -56,10 +56,13 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends()):
     token = create_access_token({"sub": str(user_doc["_id"]), "role": user_doc.get("role", "checker")})
     return Token(access_token=token)
 
+from pydantic import BaseModel
+
 class CurrentUser(BaseModel):
     id: str
     email: str
     role: str
+    permissions: dict = {}  # Field-level permissions
 
 async def get_current_user(token: str = Depends(oauth2_scheme)) -> CurrentUser:
     credentials_exception = HTTPException(
@@ -82,7 +85,13 @@ async def get_current_user(token: str = Depends(oauth2_scheme)) -> CurrentUser:
         raise credentials_exception
     role: str = user_doc.get("role", "checker")
     email: str = user_doc.get("email", "")
-    return CurrentUser(id=user_id, email=email, role=role)
+    
+    # Load permissions for the role
+    from .roles import get_role_permissions
+    permissions_obj = await get_role_permissions(db, role)
+    permissions = permissions_obj.model_dump()
+    
+    return CurrentUser(id=user_id, email=email, role=role, permissions=permissions)
 
 
 @router.get("/me", response_model=CurrentUser)
