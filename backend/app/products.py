@@ -95,6 +95,7 @@ async def update_product(product_id: str, body: ProductUpdate, user: CurrentUser
     permissions = user.permissions
     
     # Check if user has any edit permissions
+    # Note: upload_image also grants permission to save image changes
     has_any_permission = any([
         permissions.get('name', False),
         permissions.get('price', False),
@@ -102,6 +103,7 @@ async def update_product(product_id: str, body: ProductUpdate, user: CurrentUser
         permissions.get('description', False),
         permissions.get('status', False),
         permissions.get('image_url', False),
+        permissions.get('upload_image', False),
     ])
     
     if not has_any_permission:
@@ -127,7 +129,8 @@ async def update_product(product_id: str, body: ProductUpdate, user: CurrentUser
             update['description'] = value
         elif field == 'status' and permissions.get('status', False):
             update['status'] = value
-        elif field == 'image_url' and permissions.get('image_url', False):
+        # image_url can be updated if user has image_url OR upload_image permission
+        elif field == 'image_url' and (permissions.get('image_url', False) or permissions.get('upload_image', False)):
             update['image_url'] = value
         elif field in body_dict and field not in ['name', 'price', 'location', 'description', 'status', 'image_url']:
             # Unknown field, skip

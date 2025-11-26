@@ -71,11 +71,11 @@ async def list_roles(actor: CurrentUser = Depends(get_current_user)):
         {
             "id": "built-in-keeper",
             "role_name": "keeper",
-            "description": "Can edit all product fields except status",
+            "description": "Can edit all product fields",
             "permissions": FieldPermissions(
                 name=True, price=True, location=True, 
-                description=True, status=False, 
-                image_url=False, upload_image=True
+                description=True, status=True, 
+                image_url=True, upload_image=True
             ).model_dump(),
             "built_in": True,
         },
@@ -179,8 +179,8 @@ async def get_role_permissions(db, role_name: str) -> FieldPermissions:
     elif role_name == "keeper":
         return FieldPermissions(
             name=True, price=True, location=True, 
-            description=True, status=False, 
-            image_url=False, upload_image=True
+            description=True, status=True, 
+            image_url=True, upload_image=True
         )
     elif role_name == "admin":
         return FieldPermissions(

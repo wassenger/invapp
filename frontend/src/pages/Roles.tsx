@@ -102,6 +102,14 @@ export default function Roles() {
     }
   }
 
+  // Helper function to handle the merged image permission checkbox.
+  // Both image_url and upload_image fields work together for backward compatibility.
+  // When checked: sets BOTH fields to true. When unchecked: sets both to false.
+  // When loading: checkbox is checked if EITHER field is true.
+  function handleImagePermissionChange(value: boolean) {
+    setPermissions({ ...permissions, image_url: value, upload_image: value })
+  }
+
   function handlePermissionChange(field: keyof FieldPermissions, value: boolean) {
     setPermissions({ ...permissions, [field]: value })
   }
@@ -254,23 +262,15 @@ export default function Roles() {
                 }
                 label="Edit Status"
               />
+              {/* Single checkbox for image permissions - sets both image_url and upload_image */}
               <FormControlLabel
                 control={
                   <Checkbox 
-                    checked={permissions.image_url} 
-                    onChange={(e) => handlePermissionChange('image_url', e.target.checked)}
+                    checked={permissions.image_url || permissions.upload_image} 
+                    onChange={(e) => handleImagePermissionChange(e.target.checked)}
                   />
                 }
-                label="Edit Image URL"
-              />
-              <FormControlLabel
-                control={
-                  <Checkbox 
-                    checked={permissions.upload_image} 
-                    onChange={(e) => handlePermissionChange('upload_image', e.target.checked)}
-                  />
-                }
-                label="Upload Images"
+                label="Upload Image & Edit URL"
               />
             </FormGroup>
           </Stack>

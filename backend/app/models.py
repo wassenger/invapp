@@ -6,7 +6,14 @@ ProductStatus = Literal["active", "inactive", "disabled"]
 
 # Field-level permissions for product editing
 class FieldPermissions(BaseModel):
-    """Defines which product fields a role can edit"""
+    """Defines which product fields a role can edit.
+    
+    Note: `image_url` and `upload_image` work together for backward compatibility.
+    - `image_url`: Permission to directly edit the image URL text field
+    - `upload_image`: Permission to upload images via camera or file picker
+    Both fields allow saving image changes. In the UI, these are displayed as a
+    single "Upload Image & Edit URL" checkbox that sets both fields together.
+    """
     name: bool = False
     price: bool = False
     location: bool = False

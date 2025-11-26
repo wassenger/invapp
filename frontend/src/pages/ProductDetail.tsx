@@ -127,7 +127,7 @@ export default function ProductDetail() {
           <IconButton color="primary" aria-label="open camera" onClick={openCameraCapture} sx={{ mr: 1 }} disabled={!permissions.upload_image}>
             <CameraAltIcon />
           </IconButton>
-          <Button variant="contained" onClick={save} disabled={!permissions.name && !permissions.price && !permissions.location && !permissions.description && !permissions.status && !permissions.image_url}>Save</Button>
+          <Button variant="contained" onClick={save} disabled={!permissions.name && !permissions.price && !permissions.location && !permissions.description && !permissions.status && !permissions.image_url && !permissions.upload_image}>Save</Button>
         </Box>
       </Stack>
       {/* Row for SKU (left) and Barcode (right) directly under header */}
@@ -173,8 +173,8 @@ export default function ProductDetail() {
           <MenuItem value="inactive">inactive</MenuItem>
           <MenuItem value="disabled">disabled</MenuItem>
         </TextField>
-        {/* Always show Image URL field, but disable if no permission */}
-        <TextField label="Image URL" value={edit.image_url || ''} onChange={(e) => setEdit({ ...edit, image_url: e.target.value })} helperText="External URL is kept as-is" disabled={!permissions.image_url} />
+        {/* Always show Image URL field, but disable if no image_url or upload_image permission */}
+        <TextField label="Image URL" value={edit.image_url || ''} onChange={(e) => setEdit({ ...edit, image_url: e.target.value })} helperText="External URL is kept as-is" disabled={!permissions.image_url && !permissions.upload_image} />
       </Stack>
   <CameraCapture open={camOpen} onClose={() => setCamOpen(false)} onError={() => { setCamOpen(false); cameraInputRef.current?.click() }} onCapture={(f) => { setCamOpen(false); uploadImage(f) }} />
       <Snackbar
