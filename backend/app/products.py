@@ -131,23 +131,34 @@ async def update_product(product_id: str, body: ProductUpdate, user: CurrentUser
         new_sku = body_dict.get('sku', existing.get('sku'))
         new_barcode = body_dict.get('barcode', existing.get('barcode'))
         
-        # Validate uniqueness of sku and barcode (both must be unique)
-        conflict = await db.products.find_one({
-            "_id": {"$ne": ObjectId(product_id)},
-            "$or": [
-                {"sku": new_sku},
-                {"barcode": new_barcode}
-            ]
-        })
-        if conflict:
-            # Determine which field conflicts
-            conflict_fields = []
-            if conflict.get('sku') == new_sku:
-                conflict_fields.append('SKU')
-            if conflict.get('barcode') == new_barcode:
-                conflict_fields.append('barcode')
-            field_str = ' and '.join(conflict_fields)
-            raise HTTPException(status_code=400, detail=f"A product with this {field_str} already exists")
+        # Validate that sku and barcode are not empty
+        if not new_sku or not str(new_sku).strip():
+            raise HTTPException(status_code=400, detail="SKU cannot be empty")
+        if not new_barcode or not str(new_barcode).strip():
+            raise HTTPException(status_code=400, detail="Barcode cannot be empty")
+        
+        # Validate uniqueness - only check fields that are actually changing
+        or_conditions = []
+        if sku_changed:
+            or_conditions.append({"sku": new_sku})
+        if barcode_changed:
+            or_conditions.append({"barcode": new_barcode})
+        
+        if or_conditions:
+            conflict = await db.products.find_one({
+                "_id": {"$ne": ObjectId(product_id)},
+                "$or": or_conditions
+            })
+            if conflict:
+                # Determine which field conflicts
+                conflict_fields = []
+                if sku_changed and conflict.get('sku') == new_sku:
+                    conflict_fields.append('SKU')
+                if barcode_changed and conflict.get('barcode') == new_barcode:
+                    conflict_fields.append('barcode')
+                if conflict_fields:
+                    field_str = ' and '.join(conflict_fields)
+                    raise HTTPException(status_code=400, detail=f"A product with this {field_str} already exists")
         
         if sku_changed:
             update['sku'] = new_sku
