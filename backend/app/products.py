@@ -131,15 +131,23 @@ async def update_product(product_id: str, body: ProductUpdate, user: CurrentUser
         new_sku = body_dict.get('sku', existing.get('sku'))
         new_barcode = body_dict.get('barcode', existing.get('barcode'))
         
-        # Validate uniqueness of sku+barcode combination
+        # Validate uniqueness of sku and barcode (both must be unique)
         conflict = await db.products.find_one({
             "_id": {"$ne": ObjectId(product_id)},
             "$or": [
-                {"sku": new_sku, "barcode": new_barcode}
+                {"sku": new_sku},
+                {"barcode": new_barcode}
             ]
         })
         if conflict:
-            raise HTTPException(status_code=400, detail="A product with this SKU and barcode combination already exists")
+            # Determine which field conflicts
+            conflict_fields = []
+            if conflict.get('sku') == new_sku:
+                conflict_fields.append('SKU')
+            if conflict.get('barcode') == new_barcode:
+                conflict_fields.append('barcode')
+            field_str = ' and '.join(conflict_fields)
+            raise HTTPException(status_code=400, detail=f"A product with this {field_str} already exists")
         
         if sku_changed:
             update['sku'] = new_sku

@@ -74,13 +74,13 @@ export default function ProductDetail() {
 
   async function save() {
     if (!item) return
+    setError('') // Clear any previous errors
     try {
       const r = await api.put(`/products/${item._id}`, edit)
       setItem(r.data)
       // Update edit state with saved values including sku and barcode
       setEdit({ name: r.data.name, price: r.data.price, location: r.data.location, description: r.data.description, status: r.data.status, image_url: r.data.image_url, sku: r.data.sku, barcode: r.data.barcode })
       setSavedOpen(true)
-      setError('')
     } catch (e: any) {
       setError(e?.response?.data?.detail || 'Failed to save')
     }
