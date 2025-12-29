@@ -118,9 +118,12 @@ async def update_product(product_id: str, body: ProductUpdate, user: CurrentUser
     update = {}
     body_dict = body.model_dump(exclude_unset=True)
     
-    # Check if sku or barcode is being updated
-    sku_changed = 'sku' in body_dict and body_dict['sku'] != existing.get('sku')
-    barcode_changed = 'barcode' in body_dict and body_dict['barcode'] != existing.get('barcode')
+    # Check if sku or barcode is being updated (normalize None and empty string)
+    def normalize_value(val):
+        return str(val).strip() if val is not None else ''
+    
+    sku_changed = 'sku' in body_dict and normalize_value(body_dict['sku']) != normalize_value(existing.get('sku'))
+    barcode_changed = 'barcode' in body_dict and normalize_value(body_dict['barcode']) != normalize_value(existing.get('barcode'))
     
     if (sku_changed or barcode_changed):
         # Only admin can edit sku/barcode
@@ -165,9 +168,12 @@ async def update_product(product_id: str, body: ProductUpdate, user: CurrentUser
         if barcode_changed:
             update['barcode'] = new_barcode
     
-    # Check each field permission
+    # Check each field permission (except sku/barcode which are handled above)
     for field, value in body_dict.items():
-        if field == 'name' and permissions.get('name', False):
+        if field in ['sku', 'barcode']:
+            # Already handled in the validation section above
+            continue
+        elif field == 'name' and permissions.get('name', False):
             update['name'] = value
         elif field == 'price' and permissions.get('price', False):
             update['price'] = value
@@ -180,9 +186,6 @@ async def update_product(product_id: str, body: ProductUpdate, user: CurrentUser
         # image_url can be updated if user has image_url OR upload_image permission
         elif field == 'image_url' and (permissions.get('image_url', False) or permissions.get('upload_image', False)):
             update['image_url'] = value
-        elif field in ['sku', 'barcode']:
-            # Already handled above
-            pass
         # Silently skip unknown fields or fields without permission for better UX
     
     if not update:

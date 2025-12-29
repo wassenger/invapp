@@ -126,6 +126,9 @@ export default function ProductDetail() {
   function openFilePicker() { fileInputRef.current?.click() }
   function openCameraCapture() { setCamOpen(true) }
 
+  // Check if user has any edit permissions
+  const canEdit = Object.values(permissions).some((p) => p === true)
+
   if (!item) return (
     <Box>
       <Button variant="text" onClick={() => navigate(-1)} sx={{ mb: 1 }}>Back</Button>
@@ -149,7 +152,7 @@ export default function ProductDetail() {
           <IconButton color="primary" aria-label="open camera" onClick={openCameraCapture} sx={{ mr: 1 }} disabled={!permissions.upload_image}>
             <CameraAltIcon />
           </IconButton>
-          <Button variant="contained" onClick={save} disabled={!permissions.name && !permissions.price && !permissions.location && !permissions.description && !permissions.status && !permissions.image_url && !permissions.upload_image && !permissions.sku_barcode}>Save</Button>
+          <Button variant="contained" onClick={save} disabled={!canEdit}>Save</Button>
         </Box>
       </Stack>
       {/* Row for SKU (left) and Barcode (right) - now editable for admin */}
