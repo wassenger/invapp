@@ -183,13 +183,7 @@ async def update_product(product_id: str, body: ProductUpdate, user: CurrentUser
         elif field in ['sku', 'barcode']:
             # Already handled above
             pass
-        elif field in body_dict and field not in ['name', 'price', 'location', 'description', 'status', 'image_url', 'sku', 'barcode']:
-            # Unknown field, skip
-            pass
-        elif field in body_dict:
-            # User tried to update a field they don't have permission for
-            # Skip silently or could raise an error - we'll skip for better UX
-            pass
+        # Silently skip unknown fields or fields without permission for better UX
     
     if not update:
         raise HTTPException(status_code=403, detail="No permitted fields to update")
