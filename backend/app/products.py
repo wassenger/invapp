@@ -104,6 +104,7 @@ async def update_product(product_id: str, body: ProductUpdate, user: CurrentUser
         permissions.get('status', False),
         permissions.get('image_url', False),
         permissions.get('upload_image', False),
+        permissions.get('sku_barcode', False),
     ])
     
     if not has_any_permission:
@@ -116,6 +117,34 @@ async def update_product(product_id: str, body: ProductUpdate, user: CurrentUser
     # Build update dict with only fields the user is allowed to edit
     update = {}
     body_dict = body.model_dump(exclude_unset=True)
+    
+    # Check if sku or barcode is being updated
+    sku_changed = 'sku' in body_dict and body_dict['sku'] != existing.get('sku')
+    barcode_changed = 'barcode' in body_dict and body_dict['barcode'] != existing.get('barcode')
+    
+    if (sku_changed or barcode_changed):
+        # Only admin can edit sku/barcode
+        if not permissions.get('sku_barcode', False):
+            raise HTTPException(status_code=403, detail="Forbidden: Only admin can edit SKU or barcode")
+        
+        # Get the new values (use existing if not provided)
+        new_sku = body_dict.get('sku', existing.get('sku'))
+        new_barcode = body_dict.get('barcode', existing.get('barcode'))
+        
+        # Validate uniqueness of sku+barcode combination
+        conflict = await db.products.find_one({
+            "_id": {"$ne": ObjectId(product_id)},
+            "$or": [
+                {"sku": new_sku, "barcode": new_barcode}
+            ]
+        })
+        if conflict:
+            raise HTTPException(status_code=400, detail="A product with this SKU and barcode combination already exists")
+        
+        if sku_changed:
+            update['sku'] = new_sku
+        if barcode_changed:
+            update['barcode'] = new_barcode
     
     # Check each field permission
     for field, value in body_dict.items():
@@ -132,7 +161,10 @@ async def update_product(product_id: str, body: ProductUpdate, user: CurrentUser
         # image_url can be updated if user has image_url OR upload_image permission
         elif field == 'image_url' and (permissions.get('image_url', False) or permissions.get('upload_image', False)):
             update['image_url'] = value
-        elif field in body_dict and field not in ['name', 'price', 'location', 'description', 'status', 'image_url']:
+        elif field in ['sku', 'barcode']:
+            # Already handled above
+            pass
+        elif field in body_dict and field not in ['name', 'price', 'location', 'description', 'status', 'image_url', 'sku', 'barcode']:
             # Unknown field, skip
             pass
         elif field in body_dict:
