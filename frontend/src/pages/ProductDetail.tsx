@@ -126,8 +126,10 @@ export default function ProductDetail() {
   function openFilePicker() { fileInputRef.current?.click() }
   function openCameraCapture() { setCamOpen(true) }
 
-  // Check if user has any edit permissions
-  const canEdit = Object.values(permissions).some((p) => p === true)
+  // Check if user has any field edit permissions (excluding upload_image which is for images only)
+  const canEdit = permissions.name || permissions.price || permissions.location || 
+                  permissions.description || permissions.status || permissions.image_url || 
+                  permissions.sku_barcode
 
   if (!item) return (
     <Box>

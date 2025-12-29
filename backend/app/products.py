@@ -120,7 +120,10 @@ async def update_product(product_id: str, body: ProductUpdate, user: CurrentUser
     
     # Check if sku or barcode is being updated (normalize None and empty string)
     def normalize_value(val):
-        return str(val).strip() if val is not None else ''
+        """Normalize value for comparison - handles None, empty strings, and ensures string type"""
+        if val is None:
+            return ''
+        return str(val).strip()
     
     sku_changed = 'sku' in body_dict and normalize_value(body_dict['sku']) != normalize_value(existing.get('sku'))
     barcode_changed = 'barcode' in body_dict and normalize_value(body_dict['barcode']) != normalize_value(existing.get('barcode'))
@@ -134,10 +137,10 @@ async def update_product(product_id: str, body: ProductUpdate, user: CurrentUser
         new_sku = body_dict.get('sku', existing.get('sku'))
         new_barcode = body_dict.get('barcode', existing.get('barcode'))
         
-        # Validate that sku and barcode are not empty
-        if not new_sku or not str(new_sku).strip():
+        # Validate that sku and barcode are not empty (after normalization)
+        if not normalize_value(new_sku):
             raise HTTPException(status_code=400, detail="SKU cannot be empty")
-        if not new_barcode or not str(new_barcode).strip():
+        if not normalize_value(new_barcode):
             raise HTTPException(status_code=400, detail="Barcode cannot be empty")
         
         # Validate uniqueness - only check fields that are actually changing
