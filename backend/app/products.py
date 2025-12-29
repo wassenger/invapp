@@ -10,6 +10,13 @@ from .storage import delete_by_url
 router = APIRouter(prefix="/products", tags=["products"])
 
 
+def normalize_value(val):
+    """Normalize value for comparison - handles None, empty strings, and ensures string type"""
+    if val is None:
+        return ''
+    return str(val).strip()
+
+
 def to_product_db(doc) -> ProductDB:
     if not doc:
         return None
@@ -119,12 +126,6 @@ async def update_product(product_id: str, body: ProductUpdate, user: CurrentUser
     body_dict = body.model_dump(exclude_unset=True)
     
     # Check if sku or barcode is being updated (normalize None and empty string)
-    def normalize_value(val):
-        """Normalize value for comparison - handles None, empty strings, and ensures string type"""
-        if val is None:
-            return ''
-        return str(val).strip()
-    
     sku_changed = 'sku' in body_dict and normalize_value(body_dict['sku']) != normalize_value(existing.get('sku'))
     barcode_changed = 'barcode' in body_dict and normalize_value(body_dict['barcode']) != normalize_value(existing.get('barcode'))
     
@@ -161,7 +162,7 @@ async def update_product(product_id: str, body: ProductUpdate, user: CurrentUser
                 if sku_changed and conflict.get('sku') == new_sku:
                     conflict_fields.append('SKU')
                 if barcode_changed and conflict.get('barcode') == new_barcode:
-                    conflict_fields.append('barcode')
+                    conflict_fields.append('Barcode')
                 if conflict_fields:
                     field_str = ' and '.join(conflict_fields)
                     raise HTTPException(status_code=400, detail=f"A product with this {field_str} already exists")

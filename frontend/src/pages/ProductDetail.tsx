@@ -127,6 +127,7 @@ export default function ProductDetail() {
   function openCameraCapture() { setCamOpen(true) }
 
   // Check if user has any field edit permissions (excluding upload_image which is for images only)
+  // Note: This logic explicitly lists permissions to ensure maintainability as new permissions are added
   const canEdit = permissions.name || permissions.price || permissions.location || 
                   permissions.description || permissions.status || permissions.image_url || 
                   permissions.sku_barcode
