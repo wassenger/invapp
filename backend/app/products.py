@@ -10,6 +10,13 @@ from .storage import delete_by_url
 router = APIRouter(prefix="/products", tags=["products"])
 
 
+def normalize_value(val):
+    """Normalize value for comparison - handles None, empty strings, and ensures string type"""
+    if val is None:
+        return ''
+    return str(val).strip()
+
+
 def to_product_db(doc) -> ProductDB:
     if not doc:
         return None
@@ -104,6 +111,7 @@ async def update_product(product_id: str, body: ProductUpdate, user: CurrentUser
         permissions.get('status', False),
         permissions.get('image_url', False),
         permissions.get('upload_image', False),
+        permissions.get('sku_barcode', False),
     ])
     
     if not has_any_permission:
@@ -117,9 +125,59 @@ async def update_product(product_id: str, body: ProductUpdate, user: CurrentUser
     update = {}
     body_dict = body.model_dump(exclude_unset=True)
     
-    # Check each field permission
+    # Check if sku or barcode is being updated (normalize None and empty string)
+    sku_changed = 'sku' in body_dict and normalize_value(body_dict['sku']) != normalize_value(existing.get('sku'))
+    barcode_changed = 'barcode' in body_dict and normalize_value(body_dict['barcode']) != normalize_value(existing.get('barcode'))
+    
+    if (sku_changed or barcode_changed):
+        # Only admin can edit sku/barcode
+        if not permissions.get('sku_barcode', False):
+            raise HTTPException(status_code=403, detail="Forbidden: Only admin can edit SKU or barcode")
+        
+        # Get the new values (use existing if not provided)
+        new_sku = body_dict.get('sku', existing.get('sku'))
+        new_barcode = body_dict.get('barcode', existing.get('barcode'))
+        
+        # Validate that sku and barcode are not empty (after normalization)
+        if not normalize_value(new_sku):
+            raise HTTPException(status_code=400, detail="SKU cannot be empty")
+        if not normalize_value(new_barcode):
+            raise HTTPException(status_code=400, detail="Barcode cannot be empty")
+        
+        # Validate uniqueness - only check fields that are actually changing
+        or_conditions = []
+        if sku_changed:
+            or_conditions.append({"sku": new_sku})
+        if barcode_changed:
+            or_conditions.append({"barcode": new_barcode})
+        
+        if or_conditions:
+            conflict = await db.products.find_one({
+                "_id": {"$ne": ObjectId(product_id)},
+                "$or": or_conditions
+            })
+            if conflict:
+                # Determine which field conflicts
+                conflict_fields = []
+                if sku_changed and conflict.get('sku') == new_sku:
+                    conflict_fields.append('SKU')
+                if barcode_changed and conflict.get('barcode') == new_barcode:
+                    conflict_fields.append('Barcode')
+                if conflict_fields:
+                    field_str = ' and '.join(conflict_fields)
+                    raise HTTPException(status_code=400, detail=f"A product with this {field_str} already exists")
+        
+        if sku_changed:
+            update['sku'] = new_sku
+        if barcode_changed:
+            update['barcode'] = new_barcode
+    
+    # Check each field permission (except sku/barcode which are handled above)
     for field, value in body_dict.items():
-        if field == 'name' and permissions.get('name', False):
+        if field in ['sku', 'barcode']:
+            # Already handled in the validation section above
+            continue
+        elif field == 'name' and permissions.get('name', False):
             update['name'] = value
         elif field == 'price' and permissions.get('price', False):
             update['price'] = value
@@ -132,13 +190,7 @@ async def update_product(product_id: str, body: ProductUpdate, user: CurrentUser
         # image_url can be updated if user has image_url OR upload_image permission
         elif field == 'image_url' and (permissions.get('image_url', False) or permissions.get('upload_image', False)):
             update['image_url'] = value
-        elif field in body_dict and field not in ['name', 'price', 'location', 'description', 'status', 'image_url']:
-            # Unknown field, skip
-            pass
-        elif field in body_dict:
-            # User tried to update a field they don't have permission for
-            # Skip silently or could raise an error - we'll skip for better UX
-            pass
+        # Silently skip unknown fields or fields without permission for better UX
     
     if not update:
         raise HTTPException(status_code=403, detail="No permitted fields to update")

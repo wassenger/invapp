@@ -18,6 +18,7 @@ export type FieldPermissions = {
   status: boolean
   image_url: boolean
   upload_image: boolean
+  sku_barcode: boolean
 }
 
 export type Role = {

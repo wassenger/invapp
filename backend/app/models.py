@@ -13,6 +13,8 @@ class FieldPermissions(BaseModel):
     - `upload_image`: Permission to upload images via camera or file picker
     Both fields allow saving image changes. In the UI, these are displayed as a
     single "Upload Image & Edit URL" checkbox that sets both fields together.
+    
+    Note: `sku_barcode` permission allows admin to edit both SKU and barcode fields.
     """
     name: bool = False
     price: bool = False
@@ -21,6 +23,7 @@ class FieldPermissions(BaseModel):
     status: bool = False
     image_url: bool = False
     upload_image: bool = False
+    sku_barcode: bool = False
 
 class RolePermission(BaseModel):
     """Defines a custom role with specific field permissions"""
@@ -67,6 +70,8 @@ class ProductUpdate(BaseModel):
     description: Optional[str] = None
     status: Optional[ProductStatus] = None
     image_url: Optional[str] = None
+    sku: Optional[str] = None
+    barcode: Optional[str] = None
 
     @field_validator("price")
     @classmethod

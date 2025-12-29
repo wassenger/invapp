@@ -86,7 +86,8 @@ async def list_roles(actor: CurrentUser = Depends(get_current_user)):
             "permissions": FieldPermissions(
                 name=True, price=True, location=True, 
                 description=True, status=True, 
-                image_url=True, upload_image=True
+                image_url=True, upload_image=True,
+                sku_barcode=True
             ).model_dump(),
             "built_in": True,
         }
@@ -186,7 +187,8 @@ async def get_role_permissions(db, role_name: str) -> FieldPermissions:
         return FieldPermissions(
             name=True, price=True, location=True, 
             description=True, status=True, 
-            image_url=True, upload_image=True
+            image_url=True, upload_image=True,
+            sku_barcode=True
         )
     
     # Custom role - look it up in database
